@@ -542,6 +542,9 @@ body{
   transition:transform var(--dur-fast) var(--ease-spring)}
 .away--dim .away__back{background:var(--warm-100);color:var(--ink)}
 .away__back:active{transform:scale(.97)}
+.away__feedback{background:none;border:0;color:inherit;opacity:.75;text-decoration:underline;cursor:pointer;
+  font-family:var(--font-body);font-size:var(--fs-body);padding:6px 10px;transition:transform var(--dur-fast) var(--ease-spring)}
+.away__feedback:active{transform:scale(.97)}
 .away__modes{display:flex;gap:10px}
 .away__mode{font-family:var(--font-mono);font-size:11px;letter-spacing:.05em;padding:7px 12px;border-radius:var(--radius-full);cursor:pointer;
   border:1.5px solid currentColor;background:transparent;color:inherit;opacity:.5}

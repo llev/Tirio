@@ -7,6 +7,7 @@ import { useState, useEffect, useRef } from 'react';
 import D from '@/lib/data';
 import DD from '@/lib/data-dinner';
 import { Icon, Button, Tile, EngDots, TopBar, Wordmark, DotMark, Toggle } from '@/components/primitives';
+import { track } from '@/lib/analytics';
 
 /* ---- unfamiliar-letter priority + unlock constants ---- */
 export const UNLOCK_THRESHOLD = Math.floor(D.letters.length * 0.33); // 9 of 29
@@ -270,6 +271,7 @@ function LetterOfTheDay({ style, letter, isContinue, go }) {
 
 /* ============================================================ ALPHABET GRID */
 export function Alphabet({ go, eng, tweaks }) {
+  useEffect(() => { track('topic_opened', { topic_id: 'alphabet' }); }, []);
   const [showIntro, setShowIntro] = useState(true);
   const suggested = dayPick();
   const style = tweaks.gridStyle;

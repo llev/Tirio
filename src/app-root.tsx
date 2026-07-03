@@ -5,6 +5,7 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 
 import { Icon, Button, TopBar, speakText } from '@/components/primitives';
+import { initAnalytics, track } from '@/lib/analytics';
 import {
   useTweaks, TweaksPanel, TweakSection, TweakRadio, TweakToggle,
 } from '@/components/tweaks-panel';
@@ -76,6 +77,7 @@ export default function App(){
   const [playingId, setPlayingId] = useState(null);
   const playTid = useRef(null);
   const play = useCallback((id, textOrMs?, audioPath?) => {
+    track('audio_played', { id });
     clearTimeout(playTid.current);
     if (typeof textOrMs === 'string') {
       speakText(textOrMs, audioPath);
@@ -89,6 +91,21 @@ export default function App(){
   useEffect(() => () => {
     clearTimeout(playTid.current);
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  }, []);
+
+  // analytics: init once, then log every app open / return-to-foreground.
+  // (PWAs relaunch from the home screen without a page reload, so we also
+  // listen for the tab/app becoming visible again.)
+  useEffect(() => {
+    initAnalytics();
+    track('app_opened');
+    const onVisible = () => { if (document.visibilityState === 'visible') track('app_opened'); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('pageshow', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pageshow', onVisible);
+    };
   }, []);
 
   // router
@@ -187,8 +204,8 @@ export default function App(){
       case 'wordbuilder':   return <WordBuilder id={p.id} variant={p.variant} go={navBack('wordbuilder')} mark={mark} setFlag={setFlag} flags={flags} />;
       case 'challenge':     return <ChallengeDeck id={p.id} go={navBack('challenge')} />;
       case 'challenge-full':return <ChallengeFull id={p.id} challenge={p.challenge} go={navBack('challenge-full')} mark={mark} />;
-      case 'challenge-away':return <ChallengeAway id={p.id} challenge={p.challenge} go={navBack('challenge-away')} />;
-      case 'challenge-return': return <ChallengeReturn id={p.id} challenge={p.challenge} go={navBack('challenge-return')} />;
+      case 'challenge-away':return <ChallengeAway id={p.id} challenge={p.challenge} go={navBack('challenge-away')} flags={flags} />;
+      case 'challenge-return': return <ChallengeReturn id={p.id} challenge={p.challenge} go={navBack('challenge-return')} setFlag={setFlag} />;
 
       /* ---- Amser Bwyd (Dinner Time) ---- */
       case 'dinner':                 return <DinnerTopic go={navBack('dinner')} eng={eng} />;
@@ -200,8 +217,8 @@ export default function App(){
       case 'dinner-cafe':            return <CafeRoleplay go={navBack('dinner-cafe')} mark={mark} family={family} addMember={addMember} trackPlay={trackPlay} trackMember={trackMember} />;
       case 'dinner-challenge':       return <DinnerChallengeDeck go={navBack('dinner-challenge')} mark={mark} />;
       case 'dinner-challenge-full':  return <DinnerChallengeFull challenge={p.challenge} go={navBack('dinner-challenge-full')} mark={mark} />;
-      case 'dinner-challenge-away':  return <DinnerChallengeAway challenge={p.challenge} go={navBack('dinner-challenge-away')} />;
-      case 'dinner-challenge-return':return <DinnerChallengeReturn challenge={p.challenge} go={navBack('dinner-challenge-return')} />;
+      case 'dinner-challenge-away':  return <DinnerChallengeAway challenge={p.challenge} go={navBack('dinner-challenge-away')} flags={flags} />;
+      case 'dinner-challenge-return':return <DinnerChallengeReturn challenge={p.challenge} go={navBack('dinner-challenge-return')} setFlag={setFlag} />;
 
       default:              return <Home go={go} eng={eng} account={account} tweaks={t} lastLetter={lastLetter} openSheet={() => setSheet(true)} />;
     }

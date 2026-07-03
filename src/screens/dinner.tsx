@@ -11,6 +11,7 @@ import { DINNER_SAY_IT_REFS, audioPathById } from '@/lib/content-adapter';
 import { Icon, Button, AudioButton, Waveform, EngDots, TopBar, useSimAudio, useAudioRecorder } from '@/components/primitives';
 import { layerCount } from '@/screens/shell';
 import { RefWordCard } from '@/screens/letter';
+import { track } from '@/lib/analytics';
 
 export const DD = DDdata;
 
@@ -60,6 +61,7 @@ export function DinnerWays({ go, eng }){
 
 /* ============================================================ TOPIC OVERVIEW */
 export function DinnerTopic({ go, eng }){
+  useEffect(() => { track('topic_opened', { topic_id: 'dinner' }); }, []);
   const [scrolled, setScrolled] = useState(false);
   const preview = DD.wordGroups[1].words.slice(0, 6); // food chips
   return (
@@ -355,6 +357,7 @@ export function DinnerSay({ go, mark, tweaks, playDifferently }){
   async function startRec() {
     const ok = await recorder.start();
     if (!ok) return; // micError shown in UI
+    track('audio_recorded', { activity_id: 'dinner_say' });
     setPhase('rec');
     after(2600, stopRec);
   }

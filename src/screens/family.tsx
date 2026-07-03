@@ -8,6 +8,8 @@ import D from '@/lib/data';
 import { sayTogetherRefs, allWordsById, audioPathById } from '@/lib/content-adapter';
 import { Icon, Button, AudioButton, ArtSlot, Waveform, TopBar, DotMark, useSimAudio, useAudioRecorder } from '@/components/primitives';
 import { getLetter, shuffle } from '@/screens/letter';
+import { submitFeedback } from '@/lib/feedback';
+import { track } from '@/lib/analytics';
 
 const DIGRAPHS = ['Ch','Dd','Ff','Ng','Ll','Ph','Rh','Th'];
 export function welshTokens(word){
@@ -95,6 +97,7 @@ export function FamilyRecord({ id, go, mark, tweaks, playDifferently }) {
   async function startRec() {
     const ok = await recorder.start();
     if (!ok) return; // micError shown in the UI
+    track('audio_recorded', { activity_id: 'family_record' });
     setPhase('rec');
     after(2600, stopRec);
   }
@@ -210,6 +213,7 @@ export function FamilyRecord({ id, go, mark, tweaks, playDifferently }) {
 /* ============================================================ WORD BUILDER */
 export function WordBuilder({ id, go, variant: initialVariant, mark, setFlag, flags }) {
   const general = !id;
+  useEffect(() => { track('activity_started', { activity_id: 'wordbuilder', activity_type: 'game', variant: initialVariant || 'arrange' }); }, []);
   const [variant, setVariant] = useState(initialVariant || 'arrange');
   const [wi, setWi] = useState(() => Math.floor(Math.random() * D.buildable.length));
   const word = D.buildable[wi];
@@ -264,6 +268,7 @@ export function WordBuilder({ id, go, variant: initialVariant, mark, setFlag, fl
       setSolved(true);
       if (id) mark(id, 'family');
       if (variant === 'arrange') setFlag('arrangeDone', true);
+      track('activity_completed', { activity_id: 'wordbuilder', activity_type: 'game', variant });
     } else {
       setNudge(true);
       setTimeout(() => { setNudge(false); setSlots(answer.current.map(() => null)); }, 700);
@@ -387,14 +392,14 @@ export function ChallengeFull({ id, challenge, go, mark }) {
         <span className="chl-full__welsh">{welsh}</span>
         <span className="chl-full__alt"><strong>Another way:</strong> {c.alternative}</span>
         <div className="chl-full__go">
-          <button className="away__back" onClick={() => { if (id) mark(id, 'challenge'); go('challenge-away', { id, challenge }); }}>Let's go →</button>
+          <button className="away__back" onClick={() => { track('activity_started', { activity_id: challenge, activity_type: 'challenge' }); if (id) mark(id, 'challenge'); go('challenge-away', { id, challenge }); }}>Let's go →</button>
         </div>
       </div>
     </div>
   );
 }
 
-export function ChallengeAway({ id, challenge, go }) {
+export function ChallengeAway({ id, challenge, go, flags }) {
   const c = D.challenges.find(x => x.id === challenge);
   const [mode, setMode] = useState(c.duration === 'one_day' ? 'timer' : 'card'); // card | dim | timer
   const [secs, setSecs] = useState(0);
@@ -409,7 +414,8 @@ export function ChallengeAway({ id, challenge, go }) {
       <span className="away__name">{c.title}</span>
       {mode === 'timer' && <span className="away__timer">{mm}:{ss}</span>}
       <span className="away__hint">{mode === 'dim' ? "Tap when you're ready to come back." : "The app is waiting. Go and play — come back when you're done."}</span>
-      <button className="away__back" onClick={() => go('challenge-return', { id, challenge })}>We're back</button>
+      <button className="away__back" onClick={() => { track('activity_completed', { activity_id: challenge, activity_type: 'challenge' }); flags?.feedbackSeenLetter ? go(id ? 'letter' : 'home', id ? { id } : {}) : go('challenge-return', { id, challenge }); }}>We're back</button>
+      {flags?.feedbackSeenLetter && <button className="away__feedback" onClick={() => go('challenge-return', { id, challenge })}>Tell us how it went</button>}
       <div className="away__modes">
         {['card', 'dim', 'timer'].map(m => (
           <button key={m} className={`away__mode${mode === m ? ' on' : ''}`} onClick={() => setMode(m)}><span>{m}</span></button>
@@ -419,8 +425,9 @@ export function ChallengeAway({ id, challenge, go }) {
   );
 }
 
-export function ChallengeReturn({ id, challenge, go }) {
+export function ChallengeReturn({ id, challenge, go, setFlag }) {
   const [ans, setAns] = useState(null);
+  useEffect(() => { setFlag?.('feedbackSeenLetter', true); }, []); // first view: don't auto-prompt again
   const opts = [
     { k: 'go', t: 'We gave it a go' },
     { k: 'loved', t: 'We loved it' },
@@ -442,7 +449,7 @@ export function ChallengeReturn({ id, challenge, go }) {
           <div className="ret__title">You're back!</div>
           <div className="ret__q">How did it go?</div>
           <div className="ret__opts">
-            {opts.map(o => <button key={o.k} className="ret-opt" onClick={() => setAns(o.k)}>{o.t}</button>)}
+            {opts.map(o => <button key={o.k} className="ret-opt" onClick={() => { submitFeedback('challenge', challenge, o.k); setAns(o.k); }}>{o.t}</button>)}
           </div>
           <button className="ret__skip" onClick={() => go(id ? 'letter' : 'home', id ? { id } : {})}>Skip</button>
         </>

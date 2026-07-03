@@ -8,6 +8,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { Icon, Button, DotMark, TopBar, useSimAudio } from '@/components/primitives';
 import { DD, dShuffle } from '@/screens/dinner';
+import { submitFeedback } from '@/lib/feedback';
+import { track } from '@/lib/analytics';
 
 /* plate seat positions (fractions of plate box, centre-relative) */
 const LP_SEATS = [
@@ -111,7 +113,7 @@ export function PlateBuilder({ go, mark, family, addMember, trackPlay, trackMemb
   const current = roster.length ? roster[turnIx % roster.length] : 'You';
   const seatIx = roster.length ? turnIx % roster.length : 0;
 
-  function startWith(r){ setRoster(r); setChain([]); setTurnIx(0); setEnded(false); setPhase('turn'); }
+  function startWith(r){ track('activity_started', { activity_id: 'llond_bol', activity_type: 'game' }); setRoster(r); setChain([]); setTurnIx(0); setEnded(false); setPhase('turn'); }
   function addFood(id){
     const adder = roster.length ? roster[turnIx % roster.length] : null;
     const mem = adder && family && family.members ? family.members.find(mm => mm.name === adder) : null;
@@ -124,6 +126,7 @@ export function PlateBuilder({ go, mark, family, addMember, trackPlay, trackMemb
   function endRound(why){
     setReason(why); setEnded(true); setPhase('reveal');
     if (trackPlay) trackPlay('llond_bol', { reached: chain.length, players: roster.length, result: why });
+    track('activity_completed', { activity_id: 'llond_bol', activity_type: 'game', result: why, reached: chain.length });
     if (trackMember && family && family.members){
       const star = chain.length ? roster[(turnIx - 1 + roster.length) % roster.length] : null;
       const sm = star ? family.members.find(mm => mm.name === star) : null;
@@ -298,7 +301,7 @@ export function CafeRoleplay({ go, mark, family, addMember, trackPlay, trackMemb
       return { ...ask, dishes: dShuffle([ask.foodId, ...decoys]) };
     });
   }
-  function startWith(r){ setRoster(r); roundsRef.current = buildRounds(r.length); setRi(0); setTried([]); setResult(null); setPeeking(false); setPhase('pass'); }
+  function startWith(r){ track('activity_started', { activity_id: 'bwrdd_y_teulu', activity_type: 'game' }); setRoster(r); roundsRef.current = buildRounds(r.length); setRi(0); setTried([]); setResult(null); setPeeking(false); setPhase('pass'); }
 
   const diners = roster.length;
   const round = roundsRef.current[ri];
@@ -315,7 +318,7 @@ export function CafeRoleplay({ go, mark, family, addMember, trackPlay, trackMemb
     else { setTried(s => [...s, id]); setTimeout(() => setResult(null), 1500); }
   }
   function nextDiner(){
-    if (ri + 1 >= diners){ setPhase('done'); if (trackPlay) trackPlay('bwrdd_y_teulu', { players: diners, result: 'all_fed' }); if (trackMember && family && family.members){ family.members.forEach(m => { if (roster.includes(m.name)) trackMember(m.id, { games: 1 }); }); } return; }
+    if (ri + 1 >= diners){ setPhase('done'); if (trackPlay) trackPlay('bwrdd_y_teulu', { players: diners, result: 'all_fed' }); track('activity_completed', { activity_id: 'bwrdd_y_teulu', activity_type: 'game', result: 'all_fed', players: diners }); if (trackMember && family && family.members){ family.members.forEach(m => { if (roster.includes(m.name)) trackMember(m.id, { games: 1 }); }); } return; }
     setRi(i => i + 1); setPhase('pass'); setTried([]); setResult(null);
   }
   function finish(){ mark('dinner', 'family'); go('dinner-family'); }
@@ -477,14 +480,14 @@ export function DinnerChallengeFull({ challenge, go, mark }){
         <span className="chl-full__welsh">{c.welsh}</span>
         <span className="chl-full__alt"><strong>Another way:</strong> {c.alternative}</span>
         <div className="chl-full__go">
-          <button className="away__back" onClick={() => { mark('dinner', 'challenge'); go('dinner-challenge-away', { challenge }); }}>Let’s go →</button>
+          <button className="away__back" onClick={() => { track('activity_started', { activity_id: challenge, activity_type: 'challenge' }); mark('dinner', 'challenge'); go('dinner-challenge-away', { challenge }); }}>Let’s go →</button>
         </div>
       </div>
     </div>
   );
 }
 
-export function DinnerChallengeAway({ challenge, go }){
+export function DinnerChallengeAway({ challenge, go, flags }){
   const c = dinnerChallenge(challenge);
   const longDur = c.duration === 'one meal';
   const [mode, setMode] = useState(longDur ? 'timer' : 'card');
@@ -496,7 +499,8 @@ export function DinnerChallengeAway({ challenge, go }){
       <span className="away__name">{c.title}</span>
       {mode === 'timer' && <span className="away__timer">{mm}:{ss}</span>}
       <span className="away__hint">{mode === 'dim' ? 'Tap when you’re ready to come back.' : 'The app is waiting. Go and play — come back when you’re done.'}</span>
-      <button className="away__back" onClick={() => go('dinner-challenge-return', { challenge })}>We’re back</button>
+      <button className="away__back" onClick={() => { track('activity_completed', { activity_id: challenge, activity_type: 'challenge' }); flags?.feedbackSeenDinner ? go('dinner') : go('dinner-challenge-return', { challenge }); }}>We’re back</button>
+      {flags?.feedbackSeenDinner && <button className="away__feedback" onClick={() => go('dinner-challenge-return', { challenge })}>Tell us how it went</button>}
       <div className="away__modes">
         {['card', 'dim', 'timer'].map(m => <button key={m} className={`away__mode${mode === m ? ' on' : ''}`} onClick={() => setMode(m)}><span>{m}</span></button>)}
       </div>
@@ -504,8 +508,9 @@ export function DinnerChallengeAway({ challenge, go }){
   );
 }
 
-export function DinnerChallengeReturn({ go }){
+export function DinnerChallengeReturn({ challenge, go, setFlag }){
   const [ans, setAns] = useState(null);
+  useEffect(() => { setFlag?.('feedbackSeenDinner', true); }, []); // first view: don't auto-prompt again
   const opts = [{ k: 'go', t: 'We gave it a go' }, { k: 'loved', t: 'We loved it' }, { k: 'nope', t: 'Didn’t quite work today' }];
   const ack = { go: 'Lovely. That counts.', loved: 'Wonderful — do it again soon.', nope: 'That’s fine. Come back to it.' };
   return (
@@ -520,7 +525,7 @@ export function DinnerChallengeReturn({ go }){
         <>
           <div className="ret__title">You’re back!</div>
           <div className="ret__q">How did it go?</div>
-          <div className="ret__opts">{opts.map(o => <button key={o.k} className="ret-opt" onClick={() => setAns(o.k)}>{o.t}</button>)}</div>
+          <div className="ret__opts">{opts.map(o => <button key={o.k} className="ret-opt" onClick={() => { submitFeedback('challenge', challenge, o.k); setAns(o.k); }}>{o.t}</button>)}</div>
           <button className="ret__skip" onClick={() => go('dinner')}>Skip</button>
         </>
       )}
