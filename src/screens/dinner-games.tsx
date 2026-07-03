@@ -8,6 +8,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Icon, Button, DotMark, TopBar, useSimAudio } from '@/components/primitives';
 import { DD, dShuffle } from '@/screens/dinner';
+import { audioPathById } from '@/lib/content-adapter';
 import { submitFeedback } from '@/lib/feedback';
 import { track } from '@/lib/analytics';
 
@@ -223,7 +224,7 @@ export function PlateBuilder({ go, mark, family, addMember, trackPlay, trackMemb
             {chain.map((id, i) => {
               const w = DD.wordById[id];
               return (
-                <button key={i} className="lb-cover flipped" onClick={() => play('say-' + id)}>
+                <button key={i} className="lb-cover flipped" onClick={() => play('say-' + id, w.welsh, audioPathById[id])}>
                   <span className="lb-cover__disc"><span className="lb-cover__num">{i + 1}</span>{w.art && <img className="lb-cover__img" src={w.art} alt={w.english} />}</span>
                   <span className="lb-cover__welsh">{w.welsh}</span>
                 </button>
@@ -405,7 +406,7 @@ export function CafeRoleplay({ go, mark, family, addMember, trackPlay, trackMemb
             {target.art && <img className="order__img" src={target.art} alt={target.english} draggable="false" />}
             <span className="order__phrase">{phrase.welsh}</span>
             <span className="order__en">{phrase.natural}</span>
-            <button className={'order__say' + (playingId === 'order' ? ' is-playing' : '')} onClick={() => play('order', 1600)}>
+            <button className={'order__say' + (playingId === 'order' ? ' is-playing' : '')} onClick={() => play('order', phrase.welsh, phrase.audio || audioPathById[phrase.id])}>
               <Icon name={playingId === 'order' ? 'sound' : 'play'} size={18} /> {playingId === 'order' ? 'Playing…' : 'Tap to hear it'}
             </button>
           </div>
@@ -419,7 +420,7 @@ export function CafeRoleplay({ go, mark, family, addMember, trackPlay, trackMemb
           <span className="sg-done__burst">Dyna chi!</span>
           <div className="sg-done__plate">{target.art && <img src={target.art} alt={target.english} />}</div>
           <span className="sg-done__sub">The family passed the <b>{target.welsh}</b> ({target.english}). Now {diner}, say thank you —</span>
-          <button className="cc-diolch" onClick={() => play('diolch', 1200)}>
+          <button className="cc-diolch" onClick={() => play('diolch', 'Diolch', audioPathById['phrase_diolch'])}>
             <Icon name={playingId === 'diolch' ? 'sound' : 'play'} size={18} /> “Diolch!” <small>thank you</small>
           </button>
           <div className="fa__actions">

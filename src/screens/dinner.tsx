@@ -202,7 +202,7 @@ export function PhraseBuilder({ mark, go, trackPractice }){
   function check(ns){
     const placed = ns.map(k => tiles.find(t => t.key === k).id);
     const ok = placed.every((id, i) => id === answer[i]);
-    if (ok){ setSolved(true); mark('dinner', 'supplemental'); if (trackPractice) trackPractice('phrase'); play('reveal', 1500); }
+    if (ok){ setSolved(true); mark('dinner', 'supplemental'); if (trackPractice) trackPractice('phrase'); play('reveal', phrase.welsh, phrase.audio || audioPathById[phrase.id]); }
     else { setNudge(true); setTimeout(() => { setNudge(false); setSlots(phrase.blocks.map(() => null)); }, 750); }
   }
 
@@ -214,7 +214,7 @@ export function PhraseBuilder({ mark, go, trackPractice }){
       {solved ? (
         <div className="pb__reveal">
           <span className="pb__reveal-welsh">{phrase.welsh}</span>
-          <AudioButton id="reveal" size={56} play={play} playingId={playingId} label={`Hear ${phrase.welsh}`} />
+          <AudioButton id="reveal" size={56} play={play} playingId={playingId} label={`Hear ${phrase.welsh}`} text={phrase.welsh} audioPath={phrase.audio || audioPathById[phrase.id]} />
           <div className="pb__pron">{phrase.pron}</div>
           <div className="fa__actions" style={{ marginTop: 8 }}>
             <button className="fa-btn fa-btn--ghost" style={{ color: 'var(--text-primary)', background: 'var(--surface-sunken)' }} onClick={() => reset((pi + 1) % pool.current.length)}>Another phrase</button>
@@ -280,7 +280,7 @@ export function ListenFind({ mark, trackPractice }){
   function pick(w){
     if (picked) return;
     const ok = w.id === round.target.id;
-    setPicked(w.id); setStatus(s => [...s, ok ? 'right' : 'wrong']); play(`opt-${w.id}`);
+    setPicked(w.id); setStatus(s => [...s, ok ? 'right' : 'wrong']); play(`opt-${w.id}`, w.welsh, audioPathById[w.id]);
     setTimeout(() => { setPicked(null); setRi(i => i + 1); }, ok ? 900 : 1400);
   }
   const wrongPick = picked && picked !== round.target.id;
@@ -288,7 +288,7 @@ export function ListenFind({ mark, trackPractice }){
     <div className="li" style={{ height: 'auto', padding: '24px 0 40px', gap: 'var(--space-xl)' }}>
       <div className="li__progress">{rounds.map((_, i) => <i key={i} className={i < ri ? (status[i] === 'right' ? 'done' : 'on') : i === ri ? 'on' : ''} />)}</div>
       <div className="li__prompt">Which one is "{round.target.english}"?</div>
-      <AudioButton id={`tgt-${ri}`} size={72} play={play} playingId={playingId} label="Hear it again" />
+      <AudioButton id={`tgt-${ri}`} size={72} play={play} playingId={playingId} label="Hear it again" text={round.target.welsh} audioPath={audioPathById[round.target.id]} />
       <p className="muted" style={{ marginTop: -8, fontSize: 14 }}>Tap to hear it · then pick the Welsh word</p>
       <div className="li__options">
         {round.opts.map(w => {
@@ -347,7 +347,7 @@ export function DinnerSay({ go, mark, tweaks, playDifferently }){
   const [phraseIdx, setPhraseIdx] = useState(() => dayNum() % DINNER_SAY_IT_REFS.length);
   const phrase = DD.phraseById[DINNER_SAY_IT_REFS[phraseIdx % DINNER_SAY_IT_REFS.length]];
   const [phase, setPhase] = useState(playDifferently ? 'alt' : 'ready');
-  const [playingId, play] = useSimAudio(); // phrase audio (no real files — simulated pulse)
+  const [playingId, play] = useSimAudio();
   const recorder = useAudioRecorder();
   const cvar = { '--tile-c': `var(--tile-${phrase.color})` };
   const timers = useRef([]);

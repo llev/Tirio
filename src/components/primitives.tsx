@@ -245,7 +245,7 @@ export function WordCard({ word, play, playingId, onPlay, highlightChars }) {
       <div className="tr-wordcard__row">
         <span className="tr-wordcard__pron">{word.pron}</span>
         <AudioButton id={`w-${word.id || word.welsh}`} size={44} ghost label={`Hear ${word.welsh}`}
-          play={play} playingId={playingId} onPlay={onPlay} />
+          play={play} playingId={playingId} onPlay={onPlay} text={word.welsh} audioPath={word.audio} />
       </div>
     </div>
   );

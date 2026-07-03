@@ -87,7 +87,7 @@ export function FamilyRecord({ id, go, mark, tweaks, playDifferently }) {
   const glyph = general ? word.letter : l.letter;
   const color = general ? (word.color || 'coral') : l.color;
   const [phase, setPhase] = useState(playDifferently && !general ? 'alt' : 'ready'); // ready | rec | think | play | done | alt
-  const [playingId, play] = useSimAudio(); // word audio (no real files — simulated pulse)
+  const [playingId, play] = useSimAudio();
   const recorder = useAudioRecorder();
   const cvar = { '--tile-c': `var(--tile-${color})` };
   const timers = useRef([]);
@@ -295,7 +295,7 @@ export function WordBuilder({ id, go, variant: initialVariant, mark, setFlag, fl
         {solved ? (
           <div className="wb__reveal">
             <span className="wb__reveal-word" style={cvar}>{word.welsh}</span>
-            <AudioButtonStandalone label={`Hear ${word.welsh}`} />
+            <AudioButtonStandalone label={`Hear ${word.welsh}`} text={word.welsh} audioPath={audioPathById[word.id]} />
             <div className="fa__actions">
               <button className="fa-btn fa-btn--ghost" style={{ color: 'var(--text-primary)', background: 'var(--surface-sunken)' }} onClick={() => resetWord(Math.floor(Math.random() * D.buildable.length))}>Another word</button>
               <button className="fa-btn fa-btn--ink" onClick={() => general ? go('alphabet') : go('challenge', { id })}>{general ? 'Done →' : 'Next game →'}</button>
@@ -346,9 +346,9 @@ export function WordBuilder({ id, go, variant: initialVariant, mark, setFlag, fl
 // curated tap grid: letters used across buildable words + all digraphs (single tiles)
 export const TAP_GRID = ['A','B','C','D','E','G','H','I','J','L','M','N','O','P','T','W','Y','Â','Ê','Ŷ','Ch','Dd','Ff','Ll'];
 
-function AudioButtonStandalone({ label }){
+function AudioButtonStandalone({ label, text, audioPath }){
   const [p, play] = useSimAudio();
-  return <AudioButton id="rev" size={56} play={play} playingId={p} label={label} />;
+  return <AudioButton id="rev" size={56} play={play} playingId={p} label={label} text={text} audioPath={audioPath} />;
 }
 
 /* ============================================================ CHALLENGE */
